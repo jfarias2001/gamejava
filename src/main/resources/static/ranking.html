@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Ranking de Jogadores - AVL</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #f4f4f4;
+        }
+
+        header {
+            background: #333;
+            color: #fff;
+            padding: 16px;
+            text-align: center;
+        }
+
+        main {
+            max-width: 800px;
+            margin: 24px auto;
+            background: #fff;
+            padding: 24px;
+            box-shadow: 0 0 8px rgba(0,0,0,0.1);
+            border-radius: 8px;
+        }
+
+        h1, h2 {
+            margin-top: 0;
+        }
+
+        form {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 24px;
+            align-items: flex-end;
+        }
+
+        label {
+            display: flex;
+            flex-direction: column;
+            font-size: 14px;
+        }
+
+        input[type="text"],
+        input[type="number"] {
+            padding: 6px 8px;
+            margin-top: 4px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            background: #007bff;
+            color: #fff;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 8px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background: #f0f0f0;
+        }
+
+        #mensagem {
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+
+        .msg-sucesso {
+            color: #0a7b0a;
+        }
+
+        .msg-erro {
+            color: #b30000;
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Ranking de Jogadores (Árvore AVL)</h1>
+</header>
+
+<main>
+    <h2>Adicionar Jogador</h2>
+
+    <div id="mensagem"></div>
+
+    <form id="form-jogador">
+        <label>
+            Nome:
+            <input type="text" id="nome" required>
+        </label>
+        <label>
+            Pontuação:
+            <input type="number" id="pontuacao" required>
+        </label>
+        <button type="submit">Adicionar</button>
+        <button type="button" onclick="carregarRanking()">Atualizar Ranking</button>
+    </form>
+
+    <h2>Ranking Atual</h2>
+
+    <div style="margin-bottom: 12px;">
+        <input type="text" id="busca-nome" placeholder="Buscar por nome">
+        <button type="button" onclick="buscarPorNome()">Buscar</button>
+        <button type="button" onclick="carregarRanking()">Limpar busca</button>
+    </div>
+
+
+    <table>
+        <thead>
+        <tr>
+            <th>Posição</th>
+            <th>ID</th>
+            <th>Nome</th>
+            <th>Pontuação</th>
+            <th>Ações</th>
+        </tr>
+        </thead>
+        <tbody id="tabela-ranking">
+        </tbody>
+    </table>
+</main>
+
+<script>
+    const API_BASE = 'http://localhost:8080';
+
+    async function carregarRanking() {
+        try {
+            const resposta = await fetch(`${API_BASE}/players/ranking`);
+            if (!resposta.ok) {
+                throw new Error('Erro ao carregar ranking');
+            }
+            const dados = await resposta.json();
+            atualizarTabela(dados);
+        } catch (erro) {
+            mostrarMensagem('Erro ao carregar ranking: ' + erro.message, false);
+        }
+    }
+
+    async function buscarPorNome() {
+    const nome = document.getElementById('busca-nome').value.trim();
+    if (!nome) {
+        mostrarMensagem('Digite algo para buscar.', false);
+        return;
+    }
+
+    try {
+        const resp = await fetch(`${API_BASE}/players/search?nome=${encodeURIComponent(nome)}`);
+        if (!resp.ok) {
+            throw new Error('Erro na busca');
+        }
+        const dados = await resp.json();
+        atualizarTabela(dados);
+        mostrarMensagem(`Resultados da busca por "${nome}".`, true);
+    } catch (erro) {
+        mostrarMensagem('Erro ao buscar: ' + erro.message, false);
+    }
+}
+
+
+    function atualizarTabela(jogadores) {
+    const tbody = document.getElementById('tabela-ranking');
+    tbody.innerHTML = '';
+
+    jogadores.forEach((player, index) => {
+        const tr = document.createElement('tr');
+
+        const posicaoTd = document.createElement('td');
+        posicaoTd.textContent = index + 1;
+
+        const idTd = document.createElement('td');
+        idTd.textContent = player.id;
+
+        const nomeTd = document.createElement('td');
+        nomeTd.textContent = player.nome;
+
+        const pontuacaoTd = document.createElement('td');
+        pontuacaoTd.textContent = player.pontuacao;
+
+        const acoesTd = document.createElement('td');
+        const btnRemover = document.createElement('button');
+        btnRemover.textContent = 'Remover';
+        btnRemover.onclick = () => removerJogador(player.id);
+        acoesTd.appendChild(btnRemover);
+
+        tr.appendChild(posicaoTd);
+        tr.appendChild(idTd);
+        tr.appendChild(nomeTd);
+        tr.appendChild(pontuacaoTd);
+        tr.appendChild(acoesTd);
+
+        tbody.appendChild(tr);
+    });
+}
+
+
+    function mostrarMensagem(texto, sucesso = true) {
+        const div = document.getElementById('mensagem');
+        div.textContent = texto;
+        div.className = sucesso ? 'msg-sucesso' : 'msg-erro';
+    }
+
+    async function removerJogador(id) {
+    if (!confirm(`Deseja remover o jogador ID ${id}?`)) return;
+
+    try {
+        const resp = await fetch(`${API_BASE}/players/${id}`, {
+            method: 'DELETE'
+        });
+
+        if (!resp.ok && resp.status !== 204) {
+            throw new Error('Erro ao remover jogador');
+        }
+
+        mostrarMensagem(`Jogador ID ${id} removido com sucesso!`, true);
+        carregarRanking();
+    } catch (erro) {
+        mostrarMensagem('Erro ao remover jogador: ' + erro.message, false);
+    }
+}
+
+
+    document.getElementById('form-jogador').addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        const nome = document.getElementById('nome').value.trim();
+        const pontuacao = parseInt(document.getElementById('pontuacao').value, 10);
+
+        if (!nome || isNaN(pontuacao)) {
+            mostrarMensagem('Preencha nome e pontuação.', false);
+            return;
+        }
+
+        try {
+            const resposta = await fetch(`${API_BASE}/players`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ nome, pontuacao })
+            });
+
+            if (!resposta.ok) {
+                throw new Error('Erro ao adicionar jogador');
+            }
+
+            const playerCriado = await resposta.json();
+            mostrarMensagem(`Jogador "${playerCriado.nome}" adicionado com sucesso!`, true);
+
+            // Limpa formulário
+            document.getElementById('nome').value = '';
+            document.getElementById('pontuacao').value = '';
+
+            // Recarrega ranking
+            carregarRanking();
+
+        } catch (erro) {
+            mostrarMensagem('Erro ao adicionar jogador: ' + erro.message, false);
+        }
+    });
+
+    // Carrega ranking ao abrir a página
+    window.addEventListener('load', () => {
+        carregarRanking();
+    });
+</script>
+</body>
+</html>
